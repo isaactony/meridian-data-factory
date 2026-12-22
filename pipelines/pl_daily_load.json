@@ -1,0 +1,236 @@
+{
+  "properties": {
+    "description": "Finds landing folders that have not been loaded and loads them in date order, stopping at the first failure",
+    "concurrency": 1,
+    "variables": {
+      "failed_batch": {
+        "type": "String",
+        "defaultValue": ""
+      }
+    },
+    "activities": [
+      {
+        "name": "Batches already loaded",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:20:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "LakehouseTableSource"
+          },
+          "firstRowOnly": false,
+          "datasetSettings": {
+            "annotations": [],
+            "type": "LakehouseTable",
+            "schema": [],
+            "typeProperties": {
+              "table": "etl_batches"
+            },
+            "linkedService": {
+              "name": "lh_factory",
+              "properties": {
+                "annotations": [],
+                "type": "Lakehouse",
+                "typeProperties": {
+                  "workspaceId": "{{WORKSPACE_ID}}",
+                  "artifactId": "{{LAKEHOUSE_ID}}",
+                  "rootFolder": "Tables"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "Folders in landing",
+        "type": "GetMetadata",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:20:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "fieldList": [
+            "childItems"
+          ],
+          "datasetSettings": {
+            "annotations": [],
+            "type": "DelimitedText",
+            "typeProperties": {
+              "location": {
+                "type": "LakehouseLocation",
+                "folderPath": "landing"
+              },
+              "columnDelimiter": ",",
+              "escapeChar": "\\",
+              "firstRowAsHeader": true,
+              "quoteChar": "\"",
+              "encodingName": "UTF-8"
+            },
+            "schema": [],
+            "linkedService": {
+              "name": "lh_factory",
+              "properties": {
+                "annotations": [],
+                "type": "Lakehouse",
+                "typeProperties": {
+                  "workspaceId": "{{WORKSPACE_ID}}",
+                  "artifactId": "{{LAKEHOUSE_ID}}",
+                  "rootFolder": "Files"
+                }
+              }
+            }
+          },
+          "storeSettings": {
+            "type": "LakehouseReadSettings",
+            "recursive": false,
+            "enablePartitionDiscovery": false
+          },
+          "formatSettings": {
+            "type": "DelimitedTextReadSettings"
+          }
+        }
+      },
+      {
+        "name": "New batches",
+        "type": "Filter",
+        "dependsOn": [
+          {
+            "activity": "Batches already loaded",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Folders in landing",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Folders in landing').output.childItems",
+            "type": "Expression"
+          },
+          "condition": {
+            "value": "@and(equals(item().type, 'Folder'), not(contains(string(activity('Batches already loaded').output.value), concat('\"batch\":\"', item().name, '\"'))))",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "Load in date order",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "New batches",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('New batches').output.value",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "Nothing failed so far",
+              "type": "IfCondition",
+              "dependsOn": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@empty(variables('failed_batch'))",
+                  "type": "Expression"
+                },
+                "ifTrueActivities": [
+                  {
+                    "name": "Load one batch",
+                    "type": "ExecutePipeline",
+                    "dependsOn": [],
+                    "typeProperties": {
+                      "waitOnCompletion": true,
+                      "pipeline": {
+                        "referenceName": "{{LOAD_PIPELINE_ID}}",
+                        "type": "PipelineReference"
+                      },
+                      "parameters": {
+                        "batch": {
+                          "value": "@item().name",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "Remember the failure",
+                    "type": "SetVariable",
+                    "dependsOn": [
+                      {
+                        "activity": "Load one batch",
+                        "dependencyConditions": [
+                          "Failed"
+                        ]
+                      }
+                    ],
+                    "typeProperties": {
+                      "variableName": "failed_batch",
+                      "value": {
+                        "value": "@item().name",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Did a batch fail",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "Load in date order",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@not(empty(variables('failed_batch')))",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Fail the run",
+              "type": "Fail",
+              "dependsOn": [],
+              "typeProperties": {
+                "message": {
+                  "value": "@concat('Stopped at batch ', variables('failed_batch'), '. Later batches were not loaded.')",
+                  "type": "Expression"
+                },
+                "errorCode": "BATCH_FAILED"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

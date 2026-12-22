@@ -1,0 +1,7 @@
+[
+  {"entity": "customers",   "prefix": "customers",   "table": "stg_customers",   "required": false},
+  {"entity": "products",    "prefix": "products",    "table": "stg_products",    "required": false},
+  {"entity": "stores",      "prefix": "stores",      "table": "stg_stores",      "required": false},
+  {"entity": "orders",      "prefix": "orders",      "table": "stg_orders",      "required": true},
+  {"entity": "order_lines", "prefix": "order_lines", "table": "stg_order_lines", "required": true}
+]

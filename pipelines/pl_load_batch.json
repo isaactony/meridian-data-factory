@@ -1,0 +1,401 @@
+{
+  "properties": {
+    "description": "Loads one landing folder: config-driven copy, dataflow cleaning, then a gated merge into gold",
+    "parameters": {
+      "batch": {
+        "type": "string",
+        "defaultValue": "2023-2025-history"
+      }
+    },
+    "activities": [
+      {
+        "name": "Read ingest config",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:20:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "JsonSource",
+            "storeSettings": {
+              "type": "LakehouseReadSettings",
+              "recursive": false,
+              "enablePartitionDiscovery": false
+            },
+            "formatSettings": {
+              "type": "JsonReadSettings"
+            }
+          },
+          "datasetSettings": {
+            "annotations": [],
+            "type": "Json",
+            "typeProperties": {
+              "location": {
+                "type": "LakehouseLocation",
+                "folderPath": "config",
+                "fileName": "ingest_config.json"
+              }
+            },
+            "schema": {},
+            "linkedService": {
+              "name": "lh_factory",
+              "properties": {
+                "annotations": [],
+                "type": "Lakehouse",
+                "typeProperties": {
+                  "workspaceId": "{{WORKSPACE_ID}}",
+                  "artifactId": "{{LAKEHOUSE_ID}}",
+                  "rootFolder": "Files"
+                }
+              }
+            }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "List landing files",
+        "type": "GetMetadata",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:20:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "fieldList": [
+            "childItems"
+          ],
+          "datasetSettings": {
+            "annotations": [],
+            "type": "DelimitedText",
+            "typeProperties": {
+              "location": {
+                "type": "LakehouseLocation",
+                "folderPath": {
+                  "value": "@concat('landing/', pipeline().parameters.batch)",
+                  "type": "Expression"
+                }
+              },
+              "columnDelimiter": ",",
+              "escapeChar": "\\",
+              "firstRowAsHeader": true,
+              "quoteChar": "\"",
+              "encodingName": "UTF-8"
+            },
+            "schema": [],
+            "linkedService": {
+              "name": "lh_factory",
+              "properties": {
+                "annotations": [],
+                "type": "Lakehouse",
+                "typeProperties": {
+                  "workspaceId": "{{WORKSPACE_ID}}",
+                  "artifactId": "{{LAKEHOUSE_ID}}",
+                  "rootFolder": "Files"
+                }
+              }
+            }
+          },
+          "storeSettings": {
+            "type": "LakehouseReadSettings",
+            "recursive": false,
+            "enablePartitionDiscovery": false
+          },
+          "formatSettings": {
+            "type": "DelimitedTextReadSettings"
+          }
+        }
+      },
+      {
+        "name": "Missing required files",
+        "type": "Filter",
+        "dependsOn": [
+          {
+            "activity": "Read ingest config",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "List landing files",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Read ingest config').output.value",
+            "type": "Expression"
+          },
+          "condition": {
+            "value": "@and(item().required, not(contains(string(activity('List landing files').output.childItems), concat('\"name\":\"', item().prefix))))",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "Stop if a file is missing",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "Missing required files",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(length(activity('Missing required files').output.value), 0)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Fail with the file name",
+              "type": "Fail",
+              "dependsOn": [],
+              "typeProperties": {
+                "message": {
+                  "value": "@concat('Batch ', pipeline().parameters.batch, ' is missing a required file: ', activity('Missing required files').output.value[0].entity)",
+                  "type": "Expression"
+                },
+                "errorCode": "MISSING_FILE"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Files to load",
+        "type": "Filter",
+        "dependsOn": [
+          {
+            "activity": "Stop if a file is missing",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Read ingest config').output.value",
+            "type": "Expression"
+          },
+          "condition": {
+            "value": "@contains(string(activity('List landing files').output.childItems), concat('\"name\":\"', item().prefix))",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "Copy each file",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Files to load",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Files to load').output.value",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 5,
+          "activities": [
+            {
+              "name": "Copy to staging",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:20:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "typeProperties": {
+                "source": {
+                  "type": "DelimitedTextSource",
+                  "additionalColumns": [
+                    {
+                      "name": "batch",
+                      "value": {
+                        "value": "@pipeline().parameters.batch",
+                        "type": "Expression"
+                      }
+                    },
+                    {
+                      "name": "source_file",
+                      "value": "$$FILEPATH"
+                    }
+                  ],
+                  "storeSettings": {
+                    "type": "LakehouseReadSettings",
+                    "recursive": false,
+                    "enablePartitionDiscovery": false,
+                    "wildcardFolderPath": {
+                      "value": "@concat('landing/', pipeline().parameters.batch)",
+                      "type": "Expression"
+                    },
+                    "wildcardFileName": {
+                      "value": "@concat(item().prefix, '*.csv')",
+                      "type": "Expression"
+                    }
+                  },
+                  "formatSettings": {
+                    "type": "DelimitedTextReadSettings"
+                  },
+                  "datasetSettings": {
+                    "annotations": [],
+                    "type": "DelimitedText",
+                    "typeProperties": {
+                      "location": {
+                        "type": "LakehouseLocation",
+                        "folderPath": {
+                          "value": "@concat('landing/', pipeline().parameters.batch)",
+                          "type": "Expression"
+                        }
+                      },
+                      "columnDelimiter": ",",
+                      "escapeChar": "\\",
+                      "firstRowAsHeader": true,
+                      "quoteChar": "\"",
+                      "encodingName": "UTF-8"
+                    },
+                    "schema": [],
+                    "linkedService": {
+                      "name": "lh_factory",
+                      "properties": {
+                        "annotations": [],
+                        "type": "Lakehouse",
+                        "typeProperties": {
+                          "workspaceId": "{{WORKSPACE_ID}}",
+                          "artifactId": "{{LAKEHOUSE_ID}}",
+                          "rootFolder": "Files"
+                        }
+                      }
+                    }
+                  }
+                },
+                "sink": {
+                  "type": "LakehouseTableSink",
+                  "tableActionOption": "OverwriteSchema",
+                  "partitionOption": "None",
+                  "datasetSettings": {
+                    "annotations": [],
+                    "type": "LakehouseTable",
+                    "schema": [],
+                    "typeProperties": {
+                      "table": {
+                        "value": "@item().table",
+                        "type": "Expression"
+                      }
+                    },
+                    "linkedService": {
+                      "name": "lh_factory",
+                      "properties": {
+                        "annotations": [],
+                        "type": "Lakehouse",
+                        "typeProperties": {
+                          "workspaceId": "{{WORKSPACE_ID}}",
+                          "artifactId": "{{LAKEHOUSE_ID}}",
+                          "rootFolder": "Tables"
+                        }
+                      }
+                    }
+                  }
+                },
+                "enableStaging": false,
+                "translator": {
+                  "type": "TabularTranslator",
+                  "typeConversion": true,
+                  "typeConversionSettings": {
+                    "allowDataTruncation": true,
+                    "treatBooleanAsNumber": false
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Clean with Dataflow Gen2",
+        "type": "RefreshDataflow",
+        "dependsOn": [
+          {
+            "activity": "Copy each file",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "dataflowId": "{{DATAFLOW_ID}}",
+          "workspaceId": "{{WORKSPACE_ID}}",
+          "notifyOption": "NoNotification",
+          "dataflowType": "DataflowFabric"
+        }
+      },
+      {
+        "name": "Check and merge to gold",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Clean with Dataflow Gen2",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "{{NOTEBOOK_ID}}",
+          "workspaceId": "{{WORKSPACE_ID}}",
+          "parameters": {
+            "batch": {
+              "value": {
+                "value": "@pipeline().parameters.batch",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
