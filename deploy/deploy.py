@@ -21,6 +21,8 @@ WORKSPACE_NAME = "Meridian Data Factory"
 LAKEHOUSE, NOTEBOOK, DATAFLOW = "lh_factory", "nb_merge_gold", "df_clean_meridian"
 LOAD_PIPELINE, DAILY_PIPELINE = "pl_load_batch", "pl_daily_load"
 CLEAN_TABLES = ["clean_customers", "clean_products", "clean_stores", "clean_orders", "clean_order_lines"]
+BATCHES_SCHEMA = ("batch string, run_id string, orders bigint, fact_rows bigint, "
+                  "net_sales decimal(18,2), loaded_at timestamp")
 
 
 # ---------------------------------------------------------------- building definitions (no Fabric needed)
@@ -179,8 +181,9 @@ def deploy(ref="main", batches=None):
     notebookutils.fs.put(f"{root}/Files/config/ingest_config.json", raw("config/ingest_config.json", ref), True)  # noqa: F821
     land(fabric, lh, ref, batches=batches)
     # the parent pipeline looks this table up on its very first run, so it has to exist
-    spark.sql(f"CREATE TABLE IF NOT EXISTS delta.`{root}/Tables/etl_batches` "  # noqa: F821
-              "(batch STRING, run_id STRING, orders BIGINT, fact_rows BIGINT, net_sales DECIMAL(18,2), loaded_at TIMESTAMP) USING DELTA")
+    batches_table = f"{root}/Tables/etl_batches"
+    if not notebookutils.fs.exists(f"{batches_table}/_delta_log"):  # noqa: F821
+        spark.createDataFrame([], BATCHES_SCHEMA).write.format("delta").save(batches_table)  # noqa: F821
 
     connections = fabric.dataflow_connections()
     mashup = render(raw("dataflow/mashup.pq", ref), {
