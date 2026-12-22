@@ -1,0 +1,61 @@
+order_id,order_date,customer_id,store_id,channel,payment_method,order_status,shipping_fee
+SO153280,2026-01-04,C00357,ST006,Store,Digital Wallet,Completed,0.00
+SO153281,2026-01-04,C01513,ST001,Store,Digital Wallet,Completed,0.00
+SO153282,2026-01-04,C05830,ST004,Store,Card,Completed,0.00
+SO153283,2026-01-04,C05914,ST002,Store,Digital Wallet,Completed,0.00
+SO153284,2026-01-04,C03764,ST004,Store,Digital Wallet,Completed,0.00
+SO153285,2026-01-04,C00822,ST003,Store,Card,Completed,0.00
+SO153286,2026-01-04,C05651,ST013,Store,Digital Wallet,Completed,0.00
+SO153287,2026-01-04,C05020,ST005,Store,Card,Completed,0.00
+SO153288,2026-01-04,C04679,ST012,Store,Digital Wallet,Completed,0.00
+SO153289,2026-01-04,C05478,ST014,Store,Card,Completed,0.00
+SO153290,2026-01-04,C04554,ST016,Online,Card,Completed,4.99
+SO153291,2026-01-04,C00813,ST012,Store,Digital Wallet,Completed,0.00
+SO153292,2026-01-04,C05529,ST008,Store,Digital Wallet,Completed,0.00
+SO153293,2026-01-04,C03324,ST011,Store,Digital Wallet,Completed,0.00
+SO153294,2026-01-04,C04851,ST009,Store,Card,Completed,0.00
+SO153295,2026-01-04,C02472,ST015,Store,Card,Completed,0.00
+SO153296,2026-01-04,C01871,ST007,Store,Digital Wallet,Completed,0.00
+SO153297,2026-01-04,C04352,ST004,Store,Digital Wallet,Completed,0.00
+SO153298,2026-01-04,C01637,ST008,Store,Card,Completed,0.00
+SO153299,2026-01-04,C04186,ST011,Store,Digital Wallet,Completed,0.00
+SO153300,2026-01-04,C02710,ST016,Online,Card,Completed,4.99
+SO153301,2026-01-04,C00123,ST009,Store,Card,Completed,0.00
+SO153302,2026-01-04,C03254,ST002,Store,Card,Completed,0.00
+SO153303,2026-01-04,C04307,ST016,Online,Digital Wallet,Completed,4.99
+SO153304,2026-01-04,C03669,ST010,Store,Card,Completed,0.00
+SO153305,2026-01-04,C04456,ST012,Store,Digital Wallet,Completed,0.00
+SO153306,2026-01-04,C02931,ST010,Store,Card,Completed,0.00
+SO153307,2026-01-04,C02368,ST003,Store,Card,Completed,0.00
+SO153308,2026-01-04,C02375,ST004,Store,Digital Wallet,Completed,0.00
+SO153309,2026-01-04,C01331,ST006,Store,Digital Wallet,Completed,0.00
+SO153310,2026-01-04,C03949,ST006,Store,Card,Completed,0.00
+SO153311,2026-01-04,C05773,ST010,Store,Card,Completed,0.00
+SO153312,2026-01-04,C05045,ST013,Store,Digital Wallet,Completed,0.00
+SO153313,2026-01-04,C02633,ST007,Store,Digital Wallet,Completed,0.00
+SO153314,2026-01-04,C03153,ST003,Store,Digital Wallet,Completed,0.00
+SO153315,2026-01-04,C04195,ST002,Store,Card,Completed,0.00
+SO153316,2026-01-04,C00134,ST012,Store,Card,Completed,0.00
+SO153317,2026-01-04,C04472,ST010,Store,Digital Wallet,Completed,0.00
+SO153318,2026-01-04,C03930,ST014,Store,Digital Wallet,Completed,0.00
+SO153319,2026-01-04,C00476,ST015,Store,Digital Wallet,Completed,0.00
+SO153320,2026-01-04,C01835,ST015,Store,Card,Completed,0.00
+SO153321,2026-01-04,C03240,ST007,Store,Digital Wallet,Completed,0.00
+SO153322,2026-01-04,C05590,ST001,Store,Digital Wallet,Completed,0.00
+SO153323,2026-01-04,C00642,ST001,Store,Card,Completed,0.00
+SO153324,2026-01-04,C05857,ST014,Store,Digital Wallet,Completed,0.00
+SO153325,2026-01-04,C03421,ST010,Store,Card,Completed,0.00
+SO153326,2026-01-04,C02145,ST014,Store,Digital Wallet,Completed,0.00
+SO153327,2026-01-04,C05487,ST012,Store,Card,Completed,0.00
+SO153328,2026-01-04,C04725,ST006,Store,Digital Wallet,Completed,0.00
+SO153329,2026-01-04,C03975,ST009,Store,Card,Completed,0.00
+SO153330,2026-01-04,C05144,ST016,Online,Digital Wallet,Completed,4.99
+SO153331,2026-01-04,C04743,ST006,Store,Digital Wallet,Completed,0.00
+SO153332,2026-01-04,C01855,ST009,Store,Card,Completed,0.00
+SO153333,2026-01-04,C03195,ST010,Store,Card,Completed,0.00
+SO153334,2026-01-04,C03593,ST006,Store,Digital Wallet,Completed,0.00
+SO153335,2026-01-04,C05560,ST009,Store,Card,Completed,0.00
+SO153336,2026-01-04,C02197,ST007,Store,Digital Wallet,Completed,0.00
+SO153337,2026-01-04,C02684,ST015,Store,Card,Completed,0.00
+SO153338,2026-01-04,C00556,ST016,Online,Digital Wallet,Completed,4.99
+SO153339,2026-01-04,C00689,ST016,Online,Digital Wallet,Completed,4.99
